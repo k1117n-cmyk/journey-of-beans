@@ -1,0 +1,66 @@
+body.in-studio > :is(header,main,#printArea) { display:none !important }
+#studio { max-width:1100px; margin:auto; padding:24px; color:#24443a; font:15px/1.65 system-ui,sans-serif; }
+#studio[hidden] {display:none}
+#studio :is(h1,h2,h3) {font-family:'Noto Serif JP',serif;font-weight:700;margin:0}
+#studio h1 { font-size:clamp(24px,4vw,36px) }
+#studio h2 { font-size:21px; margin-bottom:12px }
+#studio small {font-size:11px;letter-spacing:.16em;color:#945237}
+#studio p {font-size:13px;line-height:1.75;color:#56695f;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.bench-nav,.bench-heading,.add-line,.controls,.part-head,.ratio-line {display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bench-nav {border-bottom:1px solid #c5cfc1;padding-bottom:14px;flex-wrap:wrap;font-size:14px}
+.bench-nav a:first-child {margin-right:auto}
+.bench-heading {margin:24px 0}
+.bench-grid,.souvenir-grid {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:18px;align-items:start}
+#studio .paper {padding:clamp(16px,3vw,28px);background:#fffefa;border:1px solid #dcd9cc;border-radius:12px;min-width:0}
+#studio > .paper {margin-top:18px}
+#studio label {display:block;font-weight:600;font-size:13px;margin:10px 0;min-width:0}
+#studio :is(select,input:not([type=range]),textarea) {display:block;width:100%;min-width:0;color:#253f36;background:#faf9f5;border:1px solid #cbcfc5;border-radius:6px;font:15px/1.5 system-ui,sans-serif;padding:9px;margin-top:5px;box-sizing:border-box}
+#studio button {padding:9px 14px;font-size:14px;color:#2e5144;border:1px solid #83978b;border-radius:6px;cursor:pointer;background:#fffefa;flex-shrink:0}
+#studio button:hover,#studio .primary {background:#274b40;color:white}
+#studio button:disabled {opacity:.5;cursor:default}
+#studio .add-line label {flex:1;margin-bottom:0}
+.add-line {align-items:end;margin-bottom:12px}
+#sum {padding-bottom:8px}
+#studio .part {border-top:1px solid #dfdfd3;padding:14px 0}
+#studio .part button {border:0;padding:4px;color:#884632}
+.bean-settings {display:grid;grid-template-columns:1fr 1.1fr 1.65fr;gap:8px}
+#studio .bean-settings label {margin:2px 0}
+#studio .bean-settings select {font-size:14px;padding:8px 4px}
+@media(max-width:960px){
+  .bean-settings {grid-template-columns:1fr 1fr}
+  .bean-settings label:last-child {grid-column:1 / -1}
+}
+#studio input[type=range] {min-width:32px;flex:1;width:auto;padding:0;accent-color:#316450}
+.ratio-line {margin-top:10px}
+.ratio-line output {width:80px;font-size:13px;text-align:right}
+.flavor {background:#f7fbf7!important}
+#studio #forecast {font:600 16px/1.8 'Noto Serif JP',serif;color:#24443a}
+#studio #forecast,#formula {padding:14px;background:#f3eee4;border-radius:6px;margin:14px 0}
+#studio svg.profile {max-width:380px;width:100%;margin:auto;display:block}
+.key {text-align:center;font-size:13px}
+.key span {color:#b45133}
+#studio #ratings label {display:grid;grid-template-columns:1fr 1fr 78px;align-items:center;margin:3px 0}
+#studio #ratings select {margin:0;padding:4px}
+.controls {justify-content:start;flex-wrap:wrap;margin:14px 0}
+#studio #result {color:#843c28;font-weight:bold}
+#studio #souvenir {border-top:5px solid #315449;overflow-wrap:anywhere}
+.souvenir-grid {grid-template-columns:1.75fr 1fr;align-items:center}
+#cupMap svg {min-width:0;width:100%;height:auto}
+#formula {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px;font-size:13px}
+@media(max-width:740px){
+  #studio {padding:14px}
+  .bench-nav a:first-child {width:100%}
+  .ratio-line {gap:8px}
+  .bench-grid,.souvenir-grid {grid-template-columns:1fr}
+  .bench-heading {flex-wrap:wrap}
+  .bench-nav {font-size:12px;gap:5px}
+}
+@media print {
+  body.in-studio #studio > :not(#souvenir) {display:none}
+  body.in-studio #studio {padding:0;max-width:none}
+  #studio #souvenir {margin:0;padding:5mm;border-radius:0;print-color-adjust:exact}
+  #studio .souvenir-grid {grid-template-columns:1.75fr 1fr}
+  #studio #cupRadar svg,#studio #cupMap svg {max-height:64mm}
+  #studio #formula {margin:2mm 0;padding:2mm;font-size:9pt;break-inside:avoid}
+  #studio #souvenir p {font-size:9pt;margin:1mm 0}
+}

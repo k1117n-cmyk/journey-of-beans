@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>豆の旅路 デモ版</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  body {
+    font-family: 'Noto Serif JP', serif;
+    background-color: #F5F1E8;
+    color: #2C2420;
+  }
+  .font-en { font-family: 'Crimson Text', serif; }
+
+  .map-container {
+    background: #E8E4DB;
+    border-radius: 0.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .origin-marker {
+    cursor: pointer;
+    fill: #422f23;
+  }
+  .origin-marker text {
+    font-size: 13px;
+    font-weight: 700;
+    stroke: #fdfbf7;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    pointer-events: bounding-box;
+  }
+  .origin-marker:hover, .origin-marker.selected {
+    fill: #8C3B2B;
+  }
+  .origin-marker.selected .pin {
+    stroke: #542d20;
+  }
+
+
+  .origin-marker:hover text, .origin-marker.selected text { stroke: #fff3da; }
+
+  .farm-card { border-top: 1px solid #ddd1bf; padding: 12px 0; }
+  .farm-card a { color: #803d2c; text-decoration: underline; text-underline-offset: 3px; }
+  .farm-card button { padding: 4px 9px; background: #edeadd; border-radius: 5px; font-size: 13px; margin: 5px 5px 0 0; }
+  .farm-card button:hover { background: #ddd3bc; }
+  #originList { display:flex; flex-wrap:wrap; gap:6px; }
+  @media (max-width: 640px) {
+    #mapContainer { overflow-x:auto; }
+    #worldMap { min-width:720px; }
+  }
+  .journey-ring {
+    fill: #8C3B2B;
+    opacity: .22;
+    pointer-events: none;
+  }
+  @media screen {
+    .origin-marker.browsing text { fill: #075c56; stroke: #f4fffb; }
+    .origin-marker.browsing .pin { fill: #075c56; }
+  }
+  body:not(.blend-mode) .blend-only, .blend-mode .single-only { display: none; }
+  #infoPanel { padding: 0; overflow: hidden; }
+  #infoEmpty { padding: 36px 18px; text-align: center; }
+  .card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 20px;
+    background: #e1ebe6;
+  }
+  #closeCard { width: 36px; height: 36px; font-size: 22px; flex-shrink: 0; }
+  #cardBody { padding: 16px 20px; overflow-y: auto; overscroll-behavior: contain; }
+  #infoTaste { color: #713a27; line-height: 1.8; }
+  @media screen and (min-width: 1024px) {
+    #cardBody { max-height: calc(100dvh - 136px); }
+  }
+  @media screen and (max-width: 1023px) {
+    #infoPanel:not(.is-open) { display: none; }
+    #infoPanel.is-open {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 10;
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -6px 20px #2c242018;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .card-heading { padding: 8px 16px; }
+    #cardBody { padding: 12px 16px; max-height: 36dvh; }
+    main:has(#infoPanel.is-open) { padding-bottom: calc(36dvh + 100px); }
+  }
+
+  .journey-line {
+    fill: none;
+    stroke: #8C3B2B;
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+
+  .info-panel {
+    background: #FDFBF7;
+    border: 1px solid #C4B7A6;
+    border-radius: 0.5rem;
+  }
+
+  .origin-btn {
+    display: inline-block;
+    padding: 0.35rem 0.9rem;
+    margin: 0;
+    border: 1px solid #C4B7A6;
+    border-radius: 9999px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    background: #FDFBF7;
+    font-family: 'Noto Serif JP', serif;
+  }
+  .origin-btn:hover, .origin-btn.active {
+    background: #2C2420;
+    color: #FDFBF7;
+    border-color: #2C2420;
+  }
+
+  .story-text {
+    line-height: 1.9;
+    color: #4A3F36;
+  }
+
+  .meta-label {
+    font-size: 0.75rem;
+    color: #8C7B66;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-family: 'Crimson Text', serif;
+  }
+
+  .meta-value {
+    font-size: 0.95rem;
+    color: #2C2420;
+    font-weight: 700;
+  }
+
+  .journey-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.8rem;
+    background: #E8E4DB;
+    border-radius: 9999px;
+    font-size: 0.85rem;
+    margin: 0.2rem;
+  }
+  .journey-badge button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #8C7B66;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .journey-badge button:hover {
+    color: #2C2420;
+  }
+
+  input, textarea {
+    background: #FDFBF7;
+    border: 1px solid #C4B7A6;
+    border-radius: 0.375rem;
+    padding: 0.5rem 0.75rem;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 0.95rem;
+    color: #2C2420;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  input:focus, textarea:focus {
+    outline: none;
+    border-color: #8C7B66;
+    box-shadow: 0 0 0 3px rgba(140, 123, 102, 0.15);
+  }
+
+  .btn-primary {
+    background: #2C2420; color: #FDFBF7; padding: 0.6rem 1.5rem;
+    border-radius: 0.375rem; font-family: 'Noto Serif JP', serif;
+    font-size: 0.95rem; cursor: pointer; border: none;
+  }
+  .btn-primary:hover { background: #4A3F36; }
+  .btn-secondary {
+    background: transparent; color: #2C2420; padding: 0.6rem 1.5rem;
+    border-radius: 0.375rem; font-family: 'Noto Serif JP', serif;
+    font-size: 0.95rem; cursor: pointer; border: 1px solid #2C2420;
+  }
+  .header-actions { display:flex; flex-wrap:wrap; gap:10px; }
+  .header-actions a {
+    display:inline-flex; align-items:center; justify-content:center;
+    min-height:44px; padding:8px 16px; box-sizing:border-box;
+  }
+  @media (max-width:767px) {
+    .header-actions a { flex:auto; font-size:14px; padding-inline:10px; }
+  }
+  #showGesha { padding: 6px 14px; font-size: 14px; }
+  #showGesha[aria-pressed="true"] { background: #2C2420; color: #FDFBF7; }
+  .btn-secondary:hover { background: rgba(44, 36, 32, 0.05); }
+
+  .print-area { display: none; }
+  @media print {
+    @page { size: A4 landscape; margin: 10mm; }
+    .no-print { display: none !important; }
+    .print-area { display: block !important; }
+    body { background: white !important; }
+  }
+
+  .fade-in {
+    animation: fadeIn 0.5s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  body:not(.blend-mode) main { max-width: 1440px; margin: auto; }
+  body:not(.blend-mode) #sidebar { display: none; }
+  #comparison { color:#244439; min-width:0; scroll-margin-top:16px; }
+  #comparison header, .bean footer, .bean-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #comparison header { margin-bottom:16px; }
+  #comparison h2 { font-weight:700; font-size:18px; }
+  #comparison small, .bean-meta, .bean footer { font: 13px/1.6 system-ui,sans-serif; color:#576b61; }
+  #emptyShelf { background:#faf9f4; border:1px dashed #c9cabe; border-radius:8px; text-align:center; padding:32px 16px; font-size:14px; }
+  #selectedToStudio:not([hidden]) {display:block;margin:0 0 14px;text-align:center}
+  #beanGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  .bean { border:1px solid #d9dfd6; border-radius:7px; overflow:hidden; display:flex; flex-direction:column; background:white; }
+  .bean-art { background:#efe8de; position:relative; }
+  .bean-art svg, #emptyShelf svg { display:block; width:100%; height:124px; }
+  .bean-art span { position:absolute; left:10px; top:9px; background:#fffc; padding:3px 8px; border-radius:4px; font:13px system-ui,sans-serif; }
+  .bean-body { display:flex; flex-direction:column; flex:1; padding:16px; gap:10px; }
+  .bean h3 { font-weight:700; font-size:18px; line-height:1.4; }
+  .bean .latin { font: 21px/1.15 'Crimson Text',serif; overflow-wrap:anywhere; }
+  .bean p, .bean details { font:14px/1.75 system-ui,sans-serif; color:#52655c; }
+  .bean-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; }
+  .bean-tags button { font:13px/1.5 system-ui,sans-serif; background:#f0f3ed; padding:6px 8px; border-radius:4px; }
+  .bean-tags button:hover { background:#dee9df; }
+  .bean footer { border-top:1px solid #e5ebe3; padding-top:10px; }
+  .bean summary { cursor:pointer; }
+  .bean a { text-decoration:underline; text-underline-offset:3px; }
+  .bean footer button, #clearBeans { color:#824331; font-size:13px; padding:5px 0; }
+  #selectionLink { color:#205844; text-decoration:underline; text-underline-offset:4px; }
+  @media (min-width:1024px) {
+    body:not(.blend-mode) #workspace { display:grid; grid-template-columns:minmax(0,46fr) minmax(0,54fr); gap:28px; align-items:start; }
+    body:not(.blend-mode) #explorer { grid-column:auto; min-width:0; }
+  }
+  @media (min-width:1024px) and (min-height:900px) {
+    body:not(.blend-mode) #explorer { position:sticky; top:16px; }
+  }
+  @media (max-width:639px) { #beanGrid { grid-template-columns:1fr; } }
+</style>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body class="min-h-screen">
+
+<header class="no-print border-b border-[#C4B7A6] bg-[#FDFBF7]">
+  <div class="max-w-6xl mx-auto px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-2">
+    <div>
+      <h1 class="text-xl md:text-2xl font-bold tracking-wide">豆の旅路 <span class="font-en text-lg md:text-xl italic">The Journey of Beans</span> <small class="text-xs">デモ版</small></h1>
+      <p class="text-sm text-[#8C7B66] mt-1">産地を選んで、シングルオリジンの農園と品種を訪ねる</p>
+    </div>
+    <nav class="header-actions" aria-label="ブレンド">
+      <a class="btn-primary" id="studioLink" href="?mode=studio">マイブレンド工房</a>
+      <a class="btn-secondary" id="plansLink" href="blend-plans.html">配合例を見る</a>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-6 py-8 no-print">
+  <div id="workspace" class="grid lg:grid-cols-5 gap-8 items-start">
+
+    <!-- 左：地図 -->
+    <div id="explorer" class="lg:col-span-3 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-lg">スペシャルティコーヒーの産地</h2>
+        <a id="selectionLink" class="single-only text-sm shrink-0" href="#comparison">選んだ豆を見る（0）</a>
+        <span class="blend-only text-xs">国名を選んで詳細へ</span>
+      </div>
+
+      <div class="map-container" id="mapContainer">
+        <svg viewBox="0 0 800 348" width="100%" style="display:block;max-height:520px" id="worldMap" aria-label="コーヒーベルトとコーヒーの産地">
+          <defs>
+            <pattern id="graticule" width="66" height="66" x="4" y="62" patternUnits="userSpaceOnUse">
+              <path d="M0 66V0H66" fill="none" stroke="#688681" stroke-opacity=".28"/>
+            </pattern>
+          </defs>
+          <rect width="800" height="348" fill="#e1ebe6"/>
+          <rect width="800" height="348" fill="url(#graticule)"/>
+
+          <!-- 正距円筒図法。各点は経度・緯度の順。海岸線は表示サイズに合わせて簡略化 -->
+          <g transform="translate(400 194) scale(2.2 -2.2)" fill="#d5c4a6" stroke="#ac9878" stroke-width=".35" stroke-linejoin="round">
+            <!-- 北米・中米 -->
+            <path d="M-168 66L-165 69 -156 71 -146 70 -141 69 -136 69 -132 70 -127 70 -124 73 -119 69 -115 68 -110 68 -109 66 -103 67 -99 70 -95 68 -96 73 -90 72 -86 68 -90 65 -94 64 -95 59 -91 57 -83 55 -81 51 -79 52 -79 56 -76 58 -78 62 -73 62 -70 59 -65 60 -61 55 -56 52 -62 50 -68 49 -64 48 -65 46 -61 47 -60 46 -66 43 -64 45 -67 45 -71 42 -70 41 -74 40 -76 37 -75 35 -79 33 -81 31 -80 26 -81 25 -83 28 -84 30 -89 30 -89 29 -94 30 -97 27 -98 23 -96 19 -94 18 -91 19 -90 21 -87 21 -88 17 -89 16 -84 16 -83 14 -83 11 -82 9 -79 9.5 -77 8.5 -77.5 7 -80 8 -81 7.4 -84 9 -86 10 -88 13 -91 14 -94 16 -96 16 -101 18 -105 20 -106 23 -110 27 -114 32 -115 31 -111 26 -110 23 -112 24 -114 27 -116 29 -117 33 -121 36 -124 40 -124 46 -125 49 -128 52 -132 55 -137 58 -142 60 -148 61 -152 59 -150 62 -154 59 -158 56 -165 54 -162 57 -158 59 -164 59 -166 62 -161 64 -166 65Z"/>
+            <path d="M-131 51L-127 51 -123 48 -126 48Z M-59 48L-57 51 -55 50 -53 47 -56 47Z M-128 72L-124 76 -119 74 -122 71Z M-117 72L-114 74 -105 73 -101 70 -111 69Z M-98 75L-93 80 -78 83 -63 82 -75 78 -81 76Z M-90 73L-80 74 -72 71 -68 71 -62 66 -67 67 -65 63 -72 65 -74 69 -80 70Z M-92 64L-88 66 -84 63 -89 63Z M-73 78L-60 81 -46 83 -23 83 -11 81 -19 77 -17 73 -22 71 -22 68 -36 65 -44 60 -48 61 -52 65 -50 69 -56 71 -58 75Z"/>
+            <path d="M-85 22L-82 23 -77 22 -74 20 -78 20 -80 22Z M-74 19L-71 20 -68 19 -71 18Z M-78 18L-76 18 -77 17Z M-67 18H-65L-66 17.5Z"/>
+            <!-- 南米 -->
+            <path d="M-77.5 7L-77 8.5 -76 8 -75 11 -72 12 -72 10 -70 12 -67 10 -62 11 -60 8 -55 6 -51 4 -50 1 -48 0 -50 -2 -45 -1 -42 -3 -39 -3 -35 -6 -35 -9 -38 -13 -39 -18 -41 -22 -44 -23 -48 -25 -49 -29 -53 -33 -56 -35 -58 -35 -57 -36 -57 -38 -62 -39 -65 -41 -63 -43 -66 -45 -65 -47 -68 -48 -69 -51 -66 -54 -68 -55 -74 -53 -75 -49 -74 -46 -75 -43 -73 -40 -72 -36 -71 -30 -70 -24 -70 -18 -75 -15 -78 -10 -81 -6 -80 -3 -81 -1 -78 2 -77 4Z M-74 -53L-68 -54 -66 -55 -71 -55Z"/>
+            <!-- アフリカ -->
+            <path d="M-17 15L-16 20 -13 27 -10 29 -9 33 -6 36 -2 35 4 37 10 37 11 34 15 32 20 30 22 33 25 32 29 31 32 31 34 27 37 23 39 18 43 12 44 11 51 12 50 8 48 5 43 0 40 -5 40 -11 41 -15 35 -19 36 -23 33 -26 31 -30 27 -33 20 -35 18 -34 15 -28 14 -23 12 -17 13 -12 12 -6 9 -2 10 4 8 5 6 4 5 6 1 6 -4 5 -8 4 -12 7 -15 11Z M49 -12L50 -16 47 -24 44 -25 43 -21 45 -16 48 -14Z"/>
+            <!-- ユーラシア -->
+            <path d="M-9 36L-9 43 -2 43 -5 48 -1 48 1 51 5 52 8 54 9 57 11 57 10 54 14 54 19 55 23 57 24 60 29 60 24 61 25 65 22 66 18 62 19 59 16 57 14 55 12 56 11 59 6 58 5 62 9 64 14 67 19 69 26 71 32 70 41 68 39 66 34 67 38 64 44 66 44 69 51 68 60 69 66 68 69 73 72 72 73 67 77 72 83 71 87 74 97 76 104 77 107 74 115 73 111 71 122 72 130 71 135 72 142 72 151 71 160 69 170 70 180 68 180 65 175 65 179 62 171 60 164 60 162 56 157 51 156 55 160 61 153 59 149 60 143 59 137 55 141 53 140 49 135 43 130 42 128 40 129 36 126 34 125 38 124 40 121 39 122 41 118 39 119 37 122 37 120 34 122 31 120 27 117 24 110 21 107 21 106 18 109 15 109 11 105 9 104 11 101 13 100 9 104 2 102 2 99 7 98 14 96 17 94 16 92 21 89 22 86 20 81 16 80 10 77 8 74 14 73 20 70 21 68 24 62 25 58 25 56 27 51 28 48 30 50 26 54 24 56 26 60 22 58 18 52 16 48 14 44 13 42 17 40 21 35 28 34 32 36 36 32 36 29 36 26 39 27 41 32 42 35 42 40 41 42 42 37 45 33 44 34 46 30 46 28 42 26 40 23 40 24 37 22 37 20 40 16 43 14 45 12 45 14 42 18 40 16 40 16 38 13 41 10 44 7 44 4 43 3 42 0 40 -1 38 -5 36Z"/>
+            <path d="M-24 65L-22 67 -14 66 -14 64 -20 63Z M-8 50L-4 52 -5 54 -3 55 -6 57 -5 59 -2 58 -3 56 1 53 1 51Z M-10 52L-9 54 -6 55 -6 52Z M8 41L9 43 10 40 9 39 8 39Z M12 38H15V37Z M54 71L57 74 67 77 60 76 54 74Z M80 10L82 7 80 6Z M141 54L144 49 142 46Z M140 42L142 45 146 43 144 42Z M130 34L135 35 139 37 141 41 141 36 138 34 134 34 131 32 130 31Z M120 22L121 25 122 24 121 22Z M109 20H111L110 18Z"/>
+            <!-- 東南アジア・オセアニア -->
+            <path d="M95 6L99 4 104 0 106 -5 103 -5 99 0Z M105 -6L111 -7 115 -8 112 -8 106 -7Z M109 2L114 4 117 7 119 4 117 1 116 -4 111 -3Z M120 -5L119 0 121 2 125 1 121 0 124 -3 122 -4 121 -2Z M120 18L122 18 123 13 121 14Z M122 10L124 12 125 10Z M122 7L126 10 126 6 124 6Z M124 -9L127 -8 125 -10Z M131 -1L134 -1 136 -3 140 -2 145 -5 147 -6 151 -10 146 -9 143 -8 139 -8 137 -5 134 -4Z"/>
+            <path d="M113 -22L115 -21 120 -19 123 -17 126 -14 129 -15 131 -12 136 -12 135 -15 141 -17 142 -11 144 -14 146 -19 149 -21 153 -27 153 -30 151 -34 150 -37 146 -39 141 -38 138 -35 137 -32 135 -35 131 -32 125 -32 118 -35 115 -34 115 -30Z M145 -41H149L147 -44 145 -43Z M173 -35L176 -38 178 -38 175 -41 174 -38Z M173 -41L174 -42 168 -46 166 -46 170 -43Z"/>
+          </g>
+          <!-- 南北回帰線の間をコーヒーベルトとして表示 -->
+          <rect y="142.4" width="800" height="103.2" fill="#ba873e" opacity=".14"/>
+          <path d="M0 142.4H800M0 245.6H800" stroke="#a37c43" stroke-dasharray="4 4" opacity=".7"/>
+          <path d="M0 194H800" stroke="#926f43" stroke-dasharray="1 3"/>
+          <g fill="#735731" font-size="11" letter-spacing="1">
+            <text x="10" y="236">COFFEE BELT</text>
+            <text x="10" y="188">赤道</text>
+          </g>
+
+          <path fill="#c0ad89" d="M53 149l3 2 2 3-4 1-2-4z M48 147h3v2h-3z"/>
+          <!-- 旅路の線（動的に描画） -->
+          <g id="journeyLines"></g>
+
+          <!-- 産地マーカー -->
+          <g id="markers"></g>
+        </svg>
+      </div>
+
+      <div class="text-sm text-right text-[#205844] underline underline-offset-4">
+        <a class="single-only" href="?mode=blend">地図で旅路を作る →</a>
+        <a class="blend-only" href="journey-of-beans.html">← シングルオリジンに戻る</a>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <label for="search" class="font-bold text-sm">産地・農園・品種で探す</label>
+          <span class="text-xs" id="count" aria-live="polite"></span>
+        </div>
+        <input id="search" type="search" placeholder="例　パナマ、エスメラルダ、ゲイシャ、SL28">
+        <div class="flex flex-wrap gap-2 text-sm">
+          <button type="button" id="showGesha" class="btn-secondary" aria-pressed="false">ゲイシャ</button>
+          <select id="variety" class="rounded border p-2 bg-transparent" aria-label="品種で絞り込む">
+            <option value="">すべての品種・品種群</option>
+          </select>
+          <button id="resetSearch" class="underline text-[#8C3B2B]">絞り込みを解除</button>
+        </div>
+        <div id="originList"></div>
+        <p class="text-xs leading-relaxed text-[#756550]">地図の点は各国・地域の代表地点です。<span class="single-only">国名を選ぶと検索条件に合う農園・生産者のカードが追加されます。</span><span class="blend-only">使いたい豆は「旅路に追加」を押してください。</span>スマートフォンでは地図を横にスクロールできます。</p>
+      </div>
+
+    </div>
+
+    <section id="comparison" class="single-only" aria-labelledby="compareTitle">
+      <header>
+        <h2 id="compareTitle">選んだ豆　<small aria-live="polite" id="beanCount">0件</small></h2>
+        <button type="button" id="clearBeans" hidden>すべて外す</button>
+      </header>
+      <div id="emptyShelf">
+        <div id="emptyArt"></div>
+        <strong>気になる豆を見比べましょう</strong>
+        <p>地図か一覧から産地を選ぶと、ここにカードが並びます。</p>
+      </div>
+      <a id="selectedToStudio" class="btn-primary" hidden href="?mode=studio">選んだ豆でブレンドを作る →</a>
+      <div id="beanGrid"></div>
+    </section>
+
+    <!-- ブレンド用の情報パネル -->
+    <div id="sidebar" class="lg:col-span-2 space-y-6">
+        <section class="info-panel" id="infoPanel" aria-label="産地カード">
+          <div id="infoEmpty" class="h-full flex flex-col items-center justify-center text-[#8C7B66] py-10">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="mb-3 opacity-50">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 6v6l4 2"/>
+            </svg>
+            <p class="text-sm">地図か一覧から産地を選ぶと、<br>ここに農園・品種・味わいが表示されます。</p>
+          </div>
+          <div id="infoContent" class="hidden">
+            <div class="card-heading">
+              <div aria-live="polite">
+                <h3 class="text-xl font-bold" id="infoName"></h3>
+                <span class="font-en text-sm italic" id="infoEn"></span>
+              </div>
+              <button type="button" id="closeCard" aria-label="産地カードを閉じる">×</button>
+            </div>
+            <div id="cardBody">
+              <p class="meta-label mb-1">風味の一例</p>
+              <p class="text-sm mb-3" id="infoTaste"></p>
+              <button type="button" class="blend-only btn-primary mb-4" id="panelToggle" onclick="toggleJourney(currentOrigin)"></button>
+              <div id="farmList"></div>
+              <p class="text-xs leading-relaxed mb-4 text-[#756550]">品種名を押すと同じ品種の産地を探せます。掲載品種は栽培・取扱例です。在来種群は複数の系統を含みます。</p>
+              <div id="growingInfo" class="grid grid-cols-3 gap-4 mb-5">
+                <div>
+                  <div class="meta-label">Region</div>
+                  <div class="meta-value" id="infoRegion"></div>
+                </div>
+                <div>
+                  <div class="meta-label">Altitude</div>
+                  <div class="meta-value" id="infoAltitude"></div>
+                </div>
+                <div>
+                  <div class="meta-label">Harvest</div>
+                  <div class="meta-value" id="infoHarvest"></div>
+                </div>
+              </div>
+              <p class="story-text text-sm italic" id="infoStory"></p>
+            </div>
+          </div>
+        </section>
+
+      <!-- マイブレンドの旅路 -->
+      <div class="blend-only bg-[#E8E4DB] rounded p-5">
+        <h3 class="font-bold mb-3 flex items-center gap-2">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-[#8C3B2B]">
+            <path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          マイブレンドの旅路
+        </h3>
+        <p class="text-xs text-[#8C7B66] mb-3">気になる産地で「旅路に追加」を押すと、ここに並びます。</p>
+
+        <div id="journeySelected" class="flex flex-wrap gap-1 mb-3 min-h-[36px]"></div>
+
+        <div class="flex flex-wrap gap-2">
+          <button class="btn-primary text-sm" onclick="generateJourney()" id="btnJourney" disabled>旅路をつなぐ</button>
+          <button class="btn-secondary text-sm" onclick="clearJourney()">リセット</button>
+          <button class="btn-secondary text-sm" onclick="updatePrintArea(); window.print()">印刷</button>
+        </div>
+
+        <div id="journeyResult" class="hidden mt-4 pt-4 border-t border-[#C4B7A6] fade-in">
+          <p class="meta-label mb-2">Your Blend Journey</p>
+          <p class="story-text text-sm" id="journeyText"></p>
+        </div>
+      </div>
+
+      <!-- 使い方 -->
+      <div class="blend-only bg-[#FDFBF7] border border-[#C4B7A6] rounded p-4 text-sm space-y-2">
+        <p class="font-bold">&#x1F4A1; 使い方</p>
+        <ul class="list-disc list-inside space-y-1 text-[#2C2420]">
+          <li>地図またはボタンから産地を選んで、豆のストーリーを読む</li>
+          <li>「マイブレンドの旅路」で複数の産地を選び、線で結べます</li>
+          <li>「旅路をつなぐ」で、ブレンドの物語文を自動生成</li>
+          <li>印刷すると、地図と旅路が1枚のA4（横向き）に出力されます</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- 印刷用 -->
+<div class="print-area" id="printArea"></div>
+
+<section id="studio" hidden>
+  <nav class="bench-nav">
+    <a href="journey-of-beans.html">← 豆の旅路</a>
+    <a href="#mix">01　配合</a><a href="#roasting">02　焙煎ノート</a><a href="#cup">03　私の一杯</a>
+  </nav>
+  <div class="bench-heading" id="mix">
+    <div><small>豆の旅路　 /　 BLEND LAB ・ デモ版</small><h1>マイブレンド工房</h1></div>
+    <button id="fresh">新しい一杯</button>
+  </div>
+  <div class="bench-grid">
+    <section class="paper">
+      <h2>豆の煎り方と精製方法を選ぶ</h2>
+      <label>配合例から試す<select id="sample"></select></label>
+      <p>配合例では各産地の先頭の農園・生産者を初期値にしています。お店の在庫や指定レシピとは限りません。</p>
+      <div class="add-line"><label>産地・農園から選ぶ<select id="candidate"></select></label><button id="addCoffee">＋ 追加</button></div>
+      <p>精製方法は生豆のラベルに合わせて選べます。分からないときは「指定なし・不明」のままで試せます。</p>
+      <div id="portions"></div>
+      <div class="add-line"><label>焙煎後の合計（g）<input type="number" min="1" max="9999" step="1" value="20" id="dose"></label><strong id="sum"></strong></div>
+      <p>割合を動かすと、ほかの豆を合わせて100%に調整します。重量は焙煎した豆を混ぜるときの目安です。</p>
+    </section>
+    <section class="paper flavor">
+      <small>FLAVOR PROFILE</small>
+      <h2>どんな一杯になる？</h2>
+      <div id="radar"></div>
+      <div class="key">● 予想　<span>● 試飲後</span></div>
+      <p id="forecast"></p>
+      <p>産地別の仮の評価に焙煎度と精製方法の補正を加え、配合比で平均した5段階の予想です。補正は比較用の仮設定です。直火式などの焙煎方法は記録にのみ使います。</p>
+    </section>
+  </div>
+  <section class="paper" id="roasting">
+    <small>ROAST &amp; TASTE</small>
+    <h2>焙煎ノート</h2>
+    <div class="bench-grid">
+      <div>
+        <label>焙煎日<input type="date" id="roastDate"></label>
+        <label>焙煎機<select id="machine"><option value="">未選択</option><option>ハマ HCR-1000</option><option>アイリオ</option><option>カフェロジック</option><option>その他</option></select></label>
+        <label>焙煎時間（分・秒）<input id="duration" placeholder="例　10分30秒" maxlength="24"></label>
+        <label>目指す味わい・焙煎中のメモ<textarea id="goal" rows="3" maxlength="200" placeholder="朝に飲みたい、軽やかで甘い一杯"></textarea></label>
+      </div>
+      <div>
+        <h3>試飲して比べる</h3>
+        <p>1 は弱く、5 は強く感じたときに。6項目を入力するとチャートに重なります。</p>
+        <div id="ratings"></div>
+        <label>飲んでみた感想・次に試したいこと<textarea id="impression" rows="3" maxlength="200"></textarea></label>
+      </div>
+    </div>
+  </section>
+  <section class="paper" id="cup">
+    <small>MY COFFEE</small>
+    <h2>私の一杯</h2>
+    <div class="bench-grid">
+      <label>ブレンド名<input id="titleInput" placeholder="日曜日の朝" maxlength="44"></label>
+      <label>作った人<input id="maker" maxlength="32"></label>
+    </div>
+    <div class="controls">
+      <button class="primary" id="record">新しい記録として保存</button>
+      <button id="printCup">記念カードを印刷</button>
+    </div>
+    <p id="result" role="status"></p>
+    <label>これまでの記録<select id="historyList"></select></label>
+    <button id="recall">記録を読み込む</button>
+    <p>保存先はこのブラウザです。共有端末では個人情報の入力をお控えください。記録を読み込むと編集中の内容が切り替わります。</p>
+  </section>
+  <article id="souvenir" class="paper">
+    <small>豆の旅路　 /　 THE JOURNEY OF BEANS</small>
+    <h2 id="cupName"></h2>
+    <p id="sign"></p>
+    <div class="souvenir-grid">
+      <div id="cupMap"></div><div id="cupRadar"></div>
+    </div>
+    <div id="formula"></div>
+    <p id="prediction"></p>
+    <p id="before"></p><p id="after"></p>
+  </article>
+</section>
+
+<script src="coffee-data.js"></script>
+<script src="studio.js"></script>
+<script>
+let activePlan = null;
+let selectedOrigins = [];
+let currentOrigin = null;
+
+// 地図の変換と同じ原点・縮尺で投影。
+for (const origin of Object.values(origins)) {
+  origin.region = [...new Set(origin.farms.map(f => f.region))].join("／");
+  origin.x = 400 + 2.2 * origin.lon;
+  origin.y = 194 - 2.2 * origin.lat;
+}
+
+const search = document.getElementById('search');
+const variety = document.getElementById('variety');
+const visibleKeys = new Set();
+const aliases = {
+  ゲイシャ: 'gesha geisha ゲシャ', ティピカ: 'typica', パカマラ: 'pacamara',
+  ブルボン: 'bourbon ブルボン種', カトゥアイ: 'catuai カツアイ',
+  カトゥーラ: 'caturra カツーラ カトゥラ', ジャバ: 'java', シドラ: 'sidra',
+  カスティージョ: 'castillo', パカス: 'pacas', ケント: 'kent', カティモール: 'catimor',
+  エチオピア在来種群: 'heirloom エアルーム', ルイル11: 'ruiru11', バティアン: 'batian',
+  オンブリゴン: 'ombligon', イエローアラモサ: 'yellow aramosa', ゴリゲシャ: 'gori gesha'
+};
+function normalize(value) {
+  return value.normalize('NFKD').replace(/[\u0300-\u036f\s・-]/g, '').toLowerCase();
+}
+function matches(o, farm) {
+  const terms = [o.name, o.en, farm.region, farm.name, farm.jp, farm.type, ...farm.varieties];
+  for (const [key, alias] of Object.entries(aliases)) {
+    if (farm.varieties.some(v => v.includes(key))) terms.push(alias);
+  }
+  const haystack = normalize(terms.join(' '));
+  const varietyMatch = !variety.value || farm.varieties.includes(variety.value) ||
+    (variety.value === 'ゲイシャ' && farm.varieties.includes('ゲイシャ1931'));
+  return varietyMatch &&
+    search.value.trim().split(/\s+/).every(word => haystack.includes(normalize(word)));
+}
+
+// シングルオリジンの比較は、旅路とは独立して農園・生産者ごとに保持する。
+const pickedBeans = new Map();
+const illustrations = [
+  `<path fill="#90a58e" d="M12 108 75 42l32 36 28-30 55 60Z"/>
+   <path fill="#527564" d="M12 108 75 42 52 100l55-22 28-30-12 60Z"/>
+   <path fill="#fff6df" d="m56 62 19-20 18 20-17-7-7 8-4-6Z"/>
+   <path fill="#bd684a" d="M5 109Q65 69 122 98L165 109Z"/> `,
+  `<path fill="#97aa8d" d="M10 108Q55 64 116 92L190 108Z"/>
+   <path fill="#bb694d" d="M59 61h80v45H59z"/><path fill="#f9e8c6" d="M59 61 86 38l26 23v45H59Z"/>
+   <path fill="#4c6c5d" d="m49 64 36-31h32l34 31h-41L85 43 61 64ZM78 81h15v25H78Z"/>
+   <path fill="#fff1d8" d="M119 75h10v14h-10z"/>`,
+  `<path d="M73 109Q95 64 138 27M96 72 63 42M108 58 147 64" stroke="#536a4b" stroke-width="4" fill="none"/>
+   <path fill="#496e59" d="M88 68Q39 76 35 31 82 31 88 68M103 64Q141 44 165 79 124 94 103 64"/>
+   <path fill="#849d75" d="M111 54Q83 23 110 9 132 31 111 54"/>
+   <g fill="#bd5841"><circle cx="89" cy="73" r="12"/><circle cx="109" cy="83" r="13"/><circle cx="114" cy="59" r="10"/></g>
+   <circle cx="85" cy="69" r="3" fill="#efb89b"/>`,
+  `<path d="M134 65h14a12 12 0 0 1 0 24h-18" stroke="#527564" stroke-width="7" fill="none"/>
+   <path fill="#527564" d="M52 56h90q-3 46-45 48T52 56"/>
+   <ellipse cx="97" cy="56" rx="45" ry="9" fill="#fffbec"/><ellipse cx="97" cy="57" rx="37" ry="6" fill="#794934"/>
+   <path stroke="#ae9c88" stroke-width="3" fill="none" d="M86 42q10-8 0-16t0-15M106 42q10-8 0-16t0-15"/>
+   <path d="M34 103h125l-18 7H52Z" fill="#bb694d"/>`,
+  `<path fill="#799679" d="M20 108Q75 25 182 98v10Z"/><path fill="#486957" d="M15 108Q92 30 159 59L193 108Z"/>
+   <path d="M38 108Q85 65 167 69M75 108Q133 73 176 81M118 108Q150 93 184 94" fill="none" stroke="#bbca9e" stroke-width="5"/>
+   <path fill="#b46145" d="M81 40h19v23H81Z"/><path d="M74 42 90 27 107 42Z" fill="#495d4f"/>`
+];
+function beanArt(index) {
+  return `<svg viewBox="0 0 200 124" aria-hidden="true">
+    <circle cx="141" cy="34" r="18" fill="#e7c6ad"/>
+    ${illustrations[index % illustrations.length]}
+    <path d="M10 109H190" stroke="#768f71" stroke-width="2"/>
+  </svg>`;
+}
+
+function isPicked(key) {
+  return [...pickedBeans.values()].some(item => item.key === key);
+}
+
+function renderBeans() {
+  const count = pickedBeans.size;
+  const link = document.getElementById('selectedToStudio');
+  link.hidden = !count;
+  link.href = '?mode=studio&beans=' + [...pickedBeans.keys()].join(',');
+  document.getElementById('studioLink').href = link.href;
+  document.getElementById('emptyShelf').hidden = count > 0;
+  document.getElementById('clearBeans').hidden = !count;
+  document.getElementById('beanCount').textContent = count + '件';
+  document.getElementById('selectionLink').textContent = '選んだ豆を見る（' + count + '）';
+  const grid = document.getElementById('beanGrid');
+  grid.innerHTML = [...pickedBeans].map(([id, {key, farm, art}]) => {
+    const o = origins[key];
+    const growing = farm === o.farms[0] && o.altitude ? `<p>標高 ${o.altitude} ・ 収穫期 ${o.harvest}</p>` : '';
+    return `<article class="bean">
+      <div class="bean-art">${beanArt(art)}<span>${o.name}</span></div>
+      <div class="bean-body">
+        <div class="bean-meta">${farm.region} ・ ${farm.type}</div>
+        <div><h3>${farm.jp}</h3><div class="latin" lang="en">${farm.name}</div></div>
+        <p>産地の風味例　${o.taste}</p>
+        <div class="bean-tags">${farm.varieties.map(v => `<button type="button" data-variety="${v}">${v}</button>`).join('') || '<small>複数品種（内訳の記載なし）</small>'}</div>
+        <details><summary>産地のストーリー</summary>${growing}<p>${o.story}</p>
+          <a href="${farm.source}" target="_blank" rel="noopener noreferrer">参考資料 ↗</a>
+          ${farm.geshaSource ? `<a href="${farm.geshaSource}" target="_blank" rel="noopener noreferrer">ゲイシャの資料 ↗</a>` : ''}
+        </details>
+        <footer><small>Single Origin</small><button type="button" data-remove="${id}" aria-label="${farm.jp}を外す">× 外す</button></footer>
+      </div></article>`;
+  }).join('');
+  document.querySelectorAll('.origin-btn').forEach(btn => btn.classList.toggle('active', isPicked(btn.dataset.origin)));
+  document.querySelectorAll('#markers .origin-marker').forEach(pin => pin.classList.toggle('browsing', isPicked(pin.dataset.origin)));
+}
+
+function pickBeans(key) {
+  const o = origins[key];
+  const previousCount = pickedBeans.size;
+  o.farms.forEach((farm, i) => {
+    const id = key + '-' + i;
+    if (matches(o, farm) && !pickedBeans.has(id)) {
+      pickedBeans.set(id, {key, farm, art: Object.keys(origins).indexOf(key) + i});
+    }
+  });
+  if (pickedBeans.size !== previousCount) renderBeans();
+}
+
+document.getElementById('beanGrid').onclick = event => {
+  const {remove, variety: name} = event.target.dataset;
+  if (remove) {
+    pickedBeans.delete(remove);
+    renderBeans();
+  } else if (name) {
+    search.value = '';
+    variety.value = name;
+    filterOrigins();
+  }
+};
+document.getElementById('clearBeans').onclick = () => {
+  pickedBeans.clear();
+  renderBeans();
+};
+
+document.getElementById('emptyArt').innerHTML = beanArt(2);
+
+function showFarms(o) {
+  const list = document.getElementById('farmList');
+  const farms = o.farms.filter(f => matches(o, f));
+  list.innerHTML = (farms.length ? farms : o.farms).map(f => `
+    <article class="farm-card">
+      <p class="text-xs text-[#79644b]">${f.region}　／　${f.type}</p>
+      <h4 class="font-bold mt-1">${f.jp}</h4>
+      <a class="text-sm" href="${f.source}" target="_blank" rel="noopener noreferrer">${f.name} ↗</a>
+      ${f.geshaSource ? `<a class="ml-3 text-xs" href="${f.geshaSource}" target="_blank" rel="noopener noreferrer">ゲイシャの資料 ↗</a>` : ''}
+      <div>${f.varieties.map(v => `<button type="button">${v}</button>`).join('') || '<small>複数品種（資料に内訳の記載なし）</small>'}</div>
+    </article>`).join('');
+  list.querySelectorAll('button').forEach(button => {
+    button.onclick = () => {
+      search.value = '';
+      variety.value = button.textContent;
+      filterOrigins();
+    };
+  });
+}
+
+function filterOrigins() {
+  document.getElementById('showGesha').setAttribute('aria-pressed', String(variety.value === 'ゲイシャ'));
+  visibleKeys.clear();
+  let count = 0;
+  for (const [key, o] of Object.entries(origins)) {
+    const farms = o.farms.filter(f => matches(o, f));
+    if (farms.length) visibleKeys.add(key);
+    count += farms.length;
+  }
+  document.getElementById('count').textContent = visibleKeys.size + 'か国・地域 ／ ' + count + '件';
+  document.getElementById('originList').innerHTML = [...visibleKeys].map(key =>
+    `<button class="origin-btn${key === currentOrigin || isPicked(key) ? ' active' : ''}" data-origin="${key}">${origins[key].name}</button>`
+  ).join('') || '該当する産地がありません。';
+  bindButtons();
+  if (currentOrigin) {
+    if (visibleKeys.has(currentOrigin)) selectOrigin(currentOrigin);
+    else closeCard();
+  }
+  renderMarkers();
+}
+
+function initExplorer() {
+  const names = new Set(Object.values(origins).flatMap(o => o.farms.flatMap(f => f.varieties)));
+  [...names].sort((a,b) => a.localeCompare(b,'ja')).forEach(v => variety.add(new Option(v,v)));
+  search.oninput = variety.onchange = filterOrigins;
+  document.getElementById('showGesha').onclick = () => {
+    variety.value = variety.value === 'ゲイシャ' && !search.value ? '' : 'ゲイシャ';
+    search.value = '';
+    filterOrigins();
+  };
+  document.getElementById('resetSearch').onclick = () => {
+    search.value = variety.value = '';
+    filterOrigins();
+  };
+  filterOrigins();
+}
+
+// マーカー描画
+function renderMarkers() {
+  const g = document.getElementById('markers');
+  let html = '';
+  for (const [key, o] of Object.entries(origins)) {
+    const isSelected = selectedOrigins.includes(key);
+    if (!visibleKeys.has(key) && !isSelected) continue;
+    const dx = o.labelX - o.x, dy = o.labelY - o.y;
+    const side = Math.sign(dx);
+    html += `
+      <g class="origin-marker${isSelected ? ' selected' : ''}${key === currentOrigin || isPicked(key) ? ' browsing' : ''}" data-origin="${key}"
+         transform="translate(${o.x} ${o.y})">
+        <path d="M0 0 L${dx - side * 12} ${dy} H${dx}" fill="none" stroke="#78583b" stroke-width=".85" pointer-events="none"/>
+        <text x="${dx + side * 4}" y="${dy}" dy=".35em"
+              text-anchor="${side < 0 ? 'end' : 'start'}">${o.name}</text>
+        ${isSelected ? '<circle r="6" class="journey-ring"/>' : ''}
+        <circle class="pin" r="2.6" stroke="#fffaf0" stroke-width=".9"/>
+      </g>`;
+  }
+  g.innerHTML = html;
+
+  // イベント付与
+  g.querySelectorAll('.origin-marker').forEach(el => {
+    el.addEventListener('click', function() {
+      const key = this.getAttribute('data-origin');
+      selectOrigin(key);
+    });
+  });
+}
+
+function closeCard() {
+  currentOrigin = null;
+  document.getElementById('infoEmpty').classList.remove('hidden');
+  document.getElementById('infoContent').classList.add('hidden');
+  document.getElementById('infoPanel').classList.remove('is-open');
+  document.querySelectorAll('.origin-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('#worldMap .origin-marker').forEach(el => el.classList.remove('browsing'));
+}
+document.getElementById('closeCard').onclick = closeCard;
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && currentOrigin && event.target !== search) closeCard();
+});
+
+function updateCardAction() {
+  document.getElementById('panelToggle').textContent =
+    selectedOrigins.includes(currentOrigin) ? '旅路から外す' : '旅路に追加';
+}
+
+// 産地選択
+function selectOrigin(key) {
+  if (!document.body.classList.contains('blend-mode')) {
+    pickBeans(key);
+    return;
+  }
+  currentOrigin = key;
+  const o = origins[key];
+
+  // ボタン状態更新
+  document.querySelectorAll('.origin-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-origin') === key);
+  });
+
+  // 地図に残っている旅路の産地を選んだ場合は絞り込みを戻す
+  if (!visibleKeys.has(key)) document.getElementById('resetSearch').click();
+
+  // 情報パネル表示
+  document.getElementById('infoEmpty').classList.add('hidden');
+  document.getElementById('infoPanel').classList.add('is-open');
+  document.getElementById('cardBody').scrollTop = 0;
+  const content = document.getElementById('infoContent');
+  content.classList.remove('hidden');
+  document.querySelectorAll('#worldMap .origin-marker').forEach(el => {
+    el.classList.toggle('browsing', el.dataset.origin === key);
+  });
+
+  document.getElementById('infoName').textContent = o.name;
+  document.getElementById('infoEn').textContent = o.en;
+  showFarms(o);
+  document.getElementById('growingInfo').style.display = o.altitude && matches(o, o.farms[0]) ? 'grid' : 'none';
+  document.getElementById('infoRegion').textContent = o.farms[0].region;
+  document.getElementById('infoAltitude').textContent = o.altitude || '';
+  document.getElementById('infoHarvest').textContent = o.harvest || '';
+  document.getElementById('infoTaste').textContent = o.taste;
+  document.getElementById('infoStory').textContent = o.story;
+
+  updateCardAction();
+}
+
+// 配合例ページから渡されたプラン、または閲覧前の旅路を復元
+function loadJourney(params) {
+  const plan = blendPlans.find(item => item.id === params.get('plan'));
+  const keys = (params.get('origins') || '').split(',').filter(key => Object.hasOwn(origins, key));
+  document.body.classList.toggle('blend-mode', Boolean(plan || keys.length || params.get('mode') === 'blend'));
+  selectedOrigins = plan ? Object.keys(plan.parts) : [...new Set(keys)];
+  updateJourneyUI();
+  renderMarkers();
+  drawJourneyLines();
+  activePlan = plan || null;
+  if (plan || params.has('story')) generateJourney();
+}
+
+function updatePlansLink() {
+  const params = new URLSearchParams();
+  if (activePlan) params.set('plan', activePlan.id);
+  else if (selectedOrigins.length) {
+    params.set('origins', selectedOrigins.join(','));
+    if (document.getElementById('journeyText').textContent) params.set('story', '1');
+  }
+  else if (document.body.classList.contains('blend-mode')) params.set('mode', 'blend');
+  const studioParams = new URLSearchParams({mode:'studio'});
+  if (activePlan) studioParams.set('plan',activePlan.id);
+  else if (selectedOrigins.length) studioParams.set('beans',selectedOrigins.map(key=>key+'-0').join(','));
+  document.getElementById('studioLink').href = '?' + studioParams;
+  document.getElementById('plansLink').href = 'blend-plans.html' + (params.toString() ? '?' + params : '');
+}
+
+// 旅路トグル
+function toggleJourney(key) {
+  const idx = selectedOrigins.indexOf(key);
+  if (idx === -1) {
+    selectedOrigins.push(key);
+  } else {
+    selectedOrigins.splice(idx, 1);
+  }
+  updateJourneyUI();
+  renderMarkers();
+  drawJourneyLines();
+}
+
+// 旅路UI更新
+function updateJourneyUI() {
+  updateCardAction();
+  activePlan = null;
+  document.getElementById('journeyResult').classList.add('hidden');
+  document.getElementById('journeyText').textContent = '';
+  document.getElementById('printArea').innerHTML = '';
+  updatePlansLink();
+  const container = document.getElementById('journeySelected');
+  if (selectedOrigins.length === 0) {
+    container.innerHTML = '<span class="text-xs text-[#8C7B66]">産地が選ばれていません</span>';
+    document.getElementById('btnJourney').disabled = true;
+    document.getElementById('journeyResult').classList.add('hidden');
+  } else {
+    container.innerHTML = selectedOrigins.map(key => {
+      const o = origins[key];
+      return '<span class="journey-badge">' + o.name + '<button onclick="removeJourney(\'' + key + '\')">&times;</button></span>';
+    }).join('<span class="text-[#8C7B66] mx-1">→</span>');
+    document.getElementById('btnJourney').disabled = false;
+  }
+}
+
+function removeJourney(key) {
+  const idx = selectedOrigins.indexOf(key);
+  if (idx !== -1) {
+    selectedOrigins.splice(idx, 1);
+    updateJourneyUI();
+    renderMarkers();
+    drawJourneyLines();
+  }
+}
+
+function clearJourney() {
+  selectedOrigins = [];
+  closeCard();
+  updateJourneyUI();
+  renderMarkers();
+  drawJourneyLines();
+}
+
+// 旅路の線を描画
+function drawJourneyLines() {
+  const g = document.getElementById('journeyLines');
+  if (selectedOrigins.length < 2) {
+    g.innerHTML = '';
+    return;
+  }
+  let path = '';
+  for (let i = 0; i < selectedOrigins.length - 1; i++) {
+    const a = origins[selectedOrigins[i]];
+    const b = origins[selectedOrigins[i+1]];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2 - Math.min(30, Math.hypot(a.x - b.x, a.y - b.y) / 4);
+    path += 'M ' + a.x + ',' + a.y + ' Q ' + mx + ',' + my + ' ' + b.x + ',' + b.y + ' ';
+  }
+  g.innerHTML = '<path d="' + path + '" class="journey-line"/>';
+}
+
+// 旅路文案生成
+function generateJourney() {
+  if (selectedOrigins.length === 0) return;
+  const names = selectedOrigins.map(k => origins[k].name);
+  const enNames = selectedOrigins.map(k => origins[k].en);
+
+  let text = '';
+  if (activePlan) {
+    text = activePlan.name + '（' + activePlan.roast + '）　' + recipe(activePlan).join('、') + '。' + activePlan.note;
+  } else if (selectedOrigins.length === 1) {
+    const o = origins[selectedOrigins[0]];
+    text = 'この一杯は、' + o.name + '（' + o.region + '）の大地が育んだ豆だけで紡がれた、純粋な旅路の物語。' + o.story;
+  } else {
+    text = 'このブレンドは、' + names.join('、') + '――世界の地図をひと飛びして出会った豆たちの物語。';
+    text += 'それぞれの風土が紡ぐ味わいが、カップの中で静かに響き合います。';
+    text += 'For you and yours.';
+  }
+
+  document.getElementById('journeyResult').classList.remove('hidden');
+  document.getElementById('journeyText').textContent = text;
+
+  updatePlansLink();
+  // 印刷用も更新
+  updatePrintArea();
+}
+
+// 印刷用エリア更新
+function updatePrintArea() {
+  const printArea = document.getElementById('printArea');
+  const mapSvg = document.getElementById('worldMap').outerHTML;
+  const journeyText = selectedOrigins.length > 0 ? document.getElementById('journeyText').textContent : '';
+  const names = selectedOrigins.map(k => origins[k].name).join(' × ');
+
+  printArea.innerHTML = '<div style="width:277mm;height:190mm;padding:10mm;box-sizing:border-box;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center;">' +
+    '<div style="font-family:Noto Serif JP, serif;font-size:18pt;font-weight:700;margin-bottom:6mm;">' + (names || '豆の旅路') + '</div>' +
+    '<div style="width:240mm;">' + mapSvg + '</div>' +
+    (journeyText ? '<div style="font-family:Noto Serif JP, serif;font-size:11pt;color:#4A3F36;margin-top:6mm;text-align:center;max-width:200mm;">' + journeyText + '</div>' : '') +
+    '<div style="font-family:Crimson Text, serif;font-size:10pt;color:#8C7B66;margin-top:4mm;">豆の旅路 / For you and yours</div>' +
+  '</div>';
+}
+
+// ボタンイベント
+function bindButtons() {
+  document.querySelectorAll('.origin-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const key = this.getAttribute('data-origin');
+      selectOrigin(key);
+    });
+  });
+}
+
+// 初期化
+document.addEventListener('DOMContentLoaded', function() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('mode') === 'studio') {
+    openStudio(params);
+    return;
+  }
+  initExplorer();
+  loadJourney(params);
+});
+</script>
+</body>
+</html>
